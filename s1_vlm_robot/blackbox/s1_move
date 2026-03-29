@@ -1,0 +1,3 @@
+This is a placeholder file.
+Please compile the C++ code from the 'robomaster_sdk_can' project (after modifying it to use 'can1') and replace this file with the compiled 's1_move' executable.
+Instructions for compiling can be found in the README.md file.

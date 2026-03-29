@@ -1,0 +1,37 @@
+# S1 VLM 机器人行为树配置
+
+behavior_tree:
+  tick_rate: 10.0  # Hz
+  log_level: "INFO"
+
+obstacle_detection:
+  model: "yolov8n.pt"  # YOLO 模型 (nano 版本)
+  confidence_threshold: 0.5
+  distance_threshold: 0.5  # 触发避障的距离 (米)
+  stop_distance: 0.3  # 紧急停止距离 (米)
+  detection_classes: [0, 56, 57, 60]  # person, chair, couch, dining table
+  use_gpu: true
+  image_width: 640
+  image_height: 480
+  focal_length: 500.0  # 相机焦距 (像素)
+
+emergency:
+  backup_duration: 0.5  # 后退时间 (秒)
+  backup_speed: 0.2  # 后退速度
+  turn_duration: 1.0  # 转向时间 (秒)
+  turn_speed: 0.5  # 转向速度
+
+follow:
+  target_distance: 1.0  # 目标跟随距离 (米)
+  max_speed: 0.3  # 最大移动速度
+  angle_gain: 0.02  # 角度控制增益
+  distance_gain: 0.3  # 距离控制增益
+
+patrol:
+  move_duration: 3.0  # 移动时间 (秒)
+  move_speed: 0.2  # 移动速度
+  turn_duration: 1.0  # 转向时间 (秒)
+  turn_speed: 0.5  # 转向速度
+
+idle:
+  heartbeat_interval: 5.0  # 日志输出间隔 (秒)
