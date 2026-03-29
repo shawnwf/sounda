@@ -1,0 +1,3 @@
+#!/usr/bin/env python3
+from s1_vlm_robot.nodes.s1_control_node import main
+main()

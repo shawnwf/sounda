@@ -27,13 +27,22 @@ class VLMParser(Node):
     def __init__(self):
         super().__init__('vlm_parser')
         
-        self.sub = self.create_subscription(
+        # VLM 输出订阅
+        self.vlm_sub = self.create_subscription(
             String, '/output_msg', self.vlm_callback, 20
+        )
+        
+        # 语音指令订阅 (新增)
+        self.voice_sub = self.create_subscription(
+            String, '/text_input', self.voice_callback, 10
         )
         
         self.task_pub = self.create_publisher(String, '/behavior_task', 20)
         self.mode_pub = self.create_publisher(String, '/behavior_mode', 20)
         self.speak_pub = self.create_publisher(String, '/speak', 20)
+        
+        # 复杂指令转发到大脑
+        self.vlm_request_pub = self.create_publisher(String, '/vlm_request', 10)
         
         self.is_running = True
         self.parse_queue = Queue(maxsize=5)
@@ -41,8 +50,24 @@ class VLMParser(Node):
         self.parse_thread.start()
         
         self.get_logger().info("✅ VLM 解析节点已启动")
-        self.get_logger().info("   订阅: /output_msg")
-        self.get_logger().info("   发布: /behavior_task, /behavior_mode, /speak")
+        self.get_logger().info("   订阅：/output_msg, /text_input")
+        self.get_logger().info("   发布：/behavior_task, /behavior_mode, /speak, /vlm_request")
+
+    def voice_callback(self, msg):
+        """处理语音指令 - 指令分类中心"""
+        text = msg.data
+        
+        if text.startswith('[VOICE_CMD]'):
+            text = text.replace('[VOICE_CMD]', '')
+        
+        task = self._parse_quick_command(text)
+        
+        if task:
+            self.get_logger().info(f"⚡ 快速指令：{text}")
+            self.task_pub.publish(String(data=json.dumps(task)))
+        else:
+            self.get_logger().info(f"🧠 复杂指令：{text}")
+            self.vlm_request_pub.publish(String(data=text))
 
     def vlm_callback(self, msg):
         """快速接收，丢入队列，立即返回"""
@@ -55,7 +80,43 @@ class VLMParser(Node):
                     pass
             self.parse_queue.put_nowait(msg.data)
         except Exception as e:
-            self.get_logger().error(f"队列错误: {e}")
+            self.get_logger().error(f"队列错误：{e}")
+
+    def _parse_quick_command(self, text):
+        """快速指令解析（不经过大脑）"""
+        t = text.lower()
+        
+        if any(kw in t for kw in ["停止", "停", "别动", "不要动"]):
+            return {"action": "stop"}
+        
+        elif any(kw in t for kw in ["前进", "向前", "走"]):
+            return {"action": "move", "vx": 0.5, "wz": 0.0, "duration": 3.0}
+        
+        elif any(kw in t for kw in ["后退", "向后"]):
+            return {"action": "move", "vx": -0.3, "wz": 0.0, "duration": 2.0}
+        
+        elif any(kw in t for kw in ["左转", "向左"]):
+            return {"action": "move", "vx": 0.0, "wz": 0.5, "duration": 1.0}
+        
+        elif any(kw in t for kw in ["右转", "向右"]):
+            return {"action": "move", "vx": 0.0, "wz": -0.5, "duration": 1.0}
+        
+        elif any(kw in t for kw in ["快点", "加速"]):
+            return {"action": "speed_up", "factor": 1.2}
+        
+        elif any(kw in t for kw in ["慢点", "减速"]):
+            return {"action": "speed_down", "factor": 0.8}
+        
+        elif any(kw in t for kw in ["跟着我", "跟随"]):
+            return {"action": "set_mode", "mode": "follow"}
+        
+        elif any(kw in t for kw in ["巡逻", "巡逻模式"]):
+            return {"action": "set_mode", "mode": "patrol"}
+        
+        elif any(kw in t for kw in ["待命", "休息"]):
+            return {"action": "set_mode", "mode": "idle"}
+        
+        return None
 
     def _parse_worker(self):
         """后台异步解析线程"""

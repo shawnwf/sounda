@@ -1,0 +1,3 @@
+#!/usr/bin/env python3
+from s1_vlm_robot.nodes.vlm_parser_node import main
+main()

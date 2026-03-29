@@ -58,7 +58,7 @@ class QwenVLM(Node):
         self.api_key = self.get_parameter('api_key').get_parameter_value().string_value
         
         self.image_sub = self.create_subscription(Image, '/image_raw', self._image_callback, 10)
-        self.text_sub = self.create_subscription(String, '/text_input', self._text_callback, 10)
+        self.vlm_request_sub = self.create_subscription(String, '/vlm_request', self._vlm_request_callback, 10)
         self.output_pub = self.create_publisher(String, '/output_msg', 20)
         
         self.bridge = CvBridge()
@@ -71,7 +71,7 @@ class QwenVLM(Node):
         
         self.get_logger().info(f'✅ Qwen VLM 节点已启动 | 模型：{self.model}')
         self.get_logger().info(f'   API 端点：{self.api_endpoint}')
-        self.get_logger().info('   订阅：/image_raw, /text_input')
+        self.get_logger().info('   订阅：/image_raw, /vlm_request')
         self.get_logger().info('   发布：/output_msg')
     
     def _image_callback(self, msg):
@@ -91,7 +91,10 @@ class QwenVLM(Node):
         except Exception as e:
             self.get_logger().warn(f'图像处理：{e}')
     
-    def _text_callback(self, msg):
+    def _vlm_request_callback(self, msg):
+        """处理复杂语音指令（来自 vlm_parser_node）"""
+        text = msg.data
+        
         if not self.current_image_b64:
             self.get_logger().warn('⚠️ 无图像数据')
             return
@@ -99,14 +102,14 @@ class QwenVLM(Node):
         with self.lock:
             if len(self.request_queue) < 3:
                 self.request_queue.append({
-                    'text': msg.data,
+                    'text': text,
                     'image': self.current_image_b64,
                 })
             else:
                 self.get_logger().warn('⚠️ 请求队列已满，丢弃旧请求')
                 self.request_queue.pop(0)
                 self.request_queue.append({
-                    'text': msg.data,
+                    'text': text,
                     'image': self.current_image_b64,
                 })
     

@@ -18,6 +18,7 @@ S1 VLM 机器人启动文件 - 行为树版本
 
 import os
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
 from launch_ros.actions import Node
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
@@ -101,10 +102,18 @@ def launch_setup(context, *args, **kwargs):
         executable='audio_node',
         name='audio_node',
         output='screen',
+        parameters=[{
+            'wake_words': ['sounda', 'songda', 'sangda', '桑打', '桑大', '桑达', '桑答', '丧打', '丧达', '丧答'],
+            'audio_device': 33,
+            'sample_rate': 16000,
+            'channels': 2,
+            'enable_interrupt': True,
+            'wait_timeout': 10.0,
+        }],
     )
     nodes.append(audio_node)
     
-    # 6. VLM Parser 节点
+    # 7. VLM Parser 节点
     parser_node = Node(
         package='s1_vlm_robot',
         executable='vlm_parser_node',
@@ -113,7 +122,7 @@ def launch_setup(context, *args, **kwargs):
     )
     nodes.append(parser_node)
     
-    # 7. S1 Control 节点 (CAN 驱动)
+    # 8. S1 Control 节点 (CAN 驱动)
     control_node = Node(
         package='s1_vlm_robot',
         executable='s1_control_node',

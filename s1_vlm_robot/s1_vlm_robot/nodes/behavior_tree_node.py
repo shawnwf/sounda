@@ -49,6 +49,9 @@ class BehaviorTreeNode(Node):
         self.cmd_vel_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.speak_pub = self.create_publisher(String, '/speak', 10)
         
+        # 语音交互状态发布 (新增)
+        self.status_pub = self.create_publisher(String, '/behavior_status', 10)
+        
         self.mode_sub = self.create_subscription(
             String, '/behavior_mode', self._mode_callback, 10
         )
@@ -75,13 +78,13 @@ class BehaviorTreeNode(Node):
             py_trees.display.render_dot_tree(self.root, target_directory='/tmp')
             self.get_logger().info("📊 行为树图已保存到 /tmp/behavior_tree.dot")
         except Exception as e:
-            self.get_logger().warn(f"无法生成行为树图: {e}")
+            self.get_logger().warn(f"无法生成行为树图：{e}")
         
         self.tick_period = 1.0 / self.tick_rate
         self.timer = self.create_timer(self.tick_period, self._tick)
         
-        self.get_logger().info(f"✅ 行为树节点已启动 | tick 频率: {self.tick_rate} Hz")
-        self.get_logger().info("   优先级: 避障 > 任务执行 > 自主行为")
+        self.get_logger().info(f"✅ 行为树节点已启动 | tick 频率：{self.tick_rate} Hz")
+        self.get_logger().info("   优先级：避障 > 任务执行 > 自主行为")
     
     def _mode_callback(self, msg: String):
         """模式切换回调 - 非阻塞"""
@@ -90,7 +93,7 @@ class BehaviorTreeNode(Node):
             self.current_mode = msg.data.lower().strip()
         
         if old_mode != self.current_mode:
-            self.get_logger().info(f"🔄 模式切换: {old_mode} → {self.current_mode}")
+            self.get_logger().info(f"🔄 模式切换：{old_mode} → {self.current_mode}")
     
     def _task_callback(self, msg: String):
         """任务接收回调 - 非阻塞"""
@@ -98,9 +101,9 @@ class BehaviorTreeNode(Node):
             task = json.loads(msg.data)
             with self.state_lock:
                 self.current_task = task
-            self.get_logger().info(f"📋 收到任务: {task.get('action', 'unknown')}")
+            self.get_logger().info(f"📋 收到任务：{task.get('action', 'unknown')}")
         except json.JSONDecodeError as e:
-            self.get_logger().error(f"任务 JSON 解析失败: {e}")
+            self.get_logger().error(f"任务 JSON 解析失败：{e}")
     
     def _obstacle_callback(self, msg: String):
         """障碍物状态回调 - 非阻塞"""
@@ -123,9 +126,21 @@ class BehaviorTreeNode(Node):
     def _tick(self):
         """行为树 tick - 每 100ms 执行一次"""
         try:
+            # 发布当前状态
+            status_msg = String()
+            
+            with self.state_lock:
+                if self.current_task:
+                    status_msg.data = "EXECUTING"
+                else:
+                    status_msg.data = "IDLE"
+            
+            self.status_pub.publish(status_msg)
+            
             self.tree.tick()
+            
         except Exception as e:
-            self.get_logger().error(f"行为树 tick 错误: {e}")
+            self.get_logger().error(f"行为树 tick 错误：{e}")
     
     def _create_behavior_tree(self) -> py_trees.behaviour.Behaviour:
         """构建行为树结构"""

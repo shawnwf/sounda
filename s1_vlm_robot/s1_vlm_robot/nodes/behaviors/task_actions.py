@@ -32,6 +32,18 @@ class ExecuteTask(py_trees.behaviour.Behaviour):
         if self.start_time is None:
             return py_trees.common.Status.FAILURE
         
+        # 检查是否有新任务（中断检查）
+        with self.node.state_lock:
+            current_task = self.node.current_task
+        
+        if current_task != self.task:
+            self.node.get_logger().info("🛑 检测到新任务，中断当前任务")
+            
+            twist = Twist()
+            self.node.cmd_vel_pub.publish(twist)
+            
+            return py_trees.common.Status.FAILURE
+        
         elapsed = time.time() - self.start_time
         
         if elapsed < self.duration:
